@@ -1,7 +1,7 @@
 name: Android Debug APK
 on:
   push:
-    branches: [android-app, facebook-working-all-links-2026-12-11, unified-link-image-search, fix/facebook-share-login-redirect]
+    branches: [android-app, facebook-working-all-links-2026-12-11, unified-link-image-search, fix/facebook-share-login-redirect, fix/facebook-share-video-id-preservation]
   workflow_dispatch:
 permissions:
   contents: read
