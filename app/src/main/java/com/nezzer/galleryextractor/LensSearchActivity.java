@@ -368,10 +368,9 @@ public class LensSearchActivity extends Activity {
 
         batchImages.clear();
         for (Uri uri : images) if (uri != null && !batchImages.contains(uri)) batchImages.add(uri);
-        if (batchImages.size() > 10) {
-            // Select a random sample of ten distinct images; never upload more than ten.
-            Collections.shuffle(batchImages);
-            while (batchImages.size() > 10) batchImages.remove(batchImages.size() - 1);
+        if (batchImages.size() > 12) {
+            // Keep the first twelve distinct images in their original extraction order.
+            while (batchImages.size() > 12) batchImages.remove(batchImages.size() - 1);
         }
         if (batchImages.isEmpty()) return;
 
@@ -410,8 +409,8 @@ public class LensSearchActivity extends Activity {
             LensJob job = new LensJob(batchImages.get(i), i, generation);
             lensJobs.add(job);
         }
-        // At most ten distinct images are queued; when more were selected,
-        // search() has already chosen a random sample of ten.
+        // At most twelve distinct images are queued in their original extraction order;
+        // search() trims only images beyond the twelve-image cap.
         prepareBatchImages(generation);
     }
 
