@@ -1863,12 +1863,10 @@ public class MainActivity extends Activity {
             if (!shareDir.exists() && !shareDir.mkdirs()) {
                 throw new IllegalStateException("تعذر إنشاء مجلد الصور المؤقت.");
             }
-            int limit = 12;
             int index = 0;
             try {
                 for (String address : urls) {
                     requireCurrentSearch(generation);
-                    if (index >= limit) break;
                     HttpURLConnection connection = null;
                     try {
                         connection = (HttpURLConnection) new URL(address).openConnection();
@@ -1908,7 +1906,6 @@ public class MainActivity extends Activity {
                 }
                 for (File source : localFiles) {
                     requireCurrentSearch(generation);
-                    if (index >= limit) break;
                     if (source == null || !source.isFile()) continue;
                     File target = new File(shareDir,
                         "lens-batch-" + generation + "-" + index + ".jpg");
