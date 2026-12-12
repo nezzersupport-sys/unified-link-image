@@ -968,7 +968,7 @@ def extract(url, download_dir=None):
             # even when the other hosts return only the generic share/login page.
             # Recover only Facebook post/media paths; never use a login or share
             # wrapper as the canonical post URL.
-            if "facebook.com" in url.lower() and not diagnostics.get("facebook_resolution"):
+            if "facebook.com" in url.lower():
                 from urllib.parse import parse_qs as _fb_parse_qs, urlsplit as _fb_urlsplit, urlunsplit as _fb_urlunsplit
                 _next_sources = [response.url]
                 _next_sources.extend(
@@ -1005,9 +1005,26 @@ def extract(url, download_dir=None):
                     except Exception:
                         continue
                 if _recovered_post:
-                    diagnostics["resolved_url"] = _recovered_post
-                    diagnostics["facebook_resolution"] = "login_next_parameter_post_url"
-                    diagnostics["facebook_login_next_post_url_recovered"] = True
+                    # Prefer a concrete permalink over a generic /watch/ landing page.
+                    _current_parts = _fb_urlsplit(diagnostics.get("resolved_url", ""))
+                    _current_query = _fb_parse_qs(_current_parts.query)
+                    _current_has_video_id = bool(
+                        _current_query.get("v") or _current_query.get("video_id")
+                        or __import__("re").search(
+                            r"/(?:reel|videos?)/(\d{5,25})(?:/|$)",
+                            _current_parts.path, __import__("re").I
+                        )
+                    )
+                    _current_is_generic_watch = (
+                        _current_parts.path.lower().rstrip("/") == "/watch"
+                        and not _current_has_video_id
+                    )
+                    if (not diagnostics.get("facebook_resolution")
+                            or _current_is_generic_watch
+                            or "/unified/login_via/app" in _current_parts.path.lower()):
+                        diagnostics["resolved_url"] = _recovered_post
+                        diagnostics["facebook_resolution"] = "login_next_parameter_post_url"
+                        diagnostics["facebook_login_next_post_url_recovered"] = True
 
             if "text" in diagnostics["content_type"].lower() or "html" in diagnostics["content_type"].lower():
                 from html import unescape
@@ -1461,18 +1478,51 @@ def extract(url, download_dir=None):
                                         "continuedl": False,
                                         "nopart": True,
                                     }
+                                    from urllib.parse import urlsplit as _fb_video_split, parse_qs as _fb_video_qs
+                                    _video_parts = _fb_video_split(url)
+                                    _video_id_match = __import__("re").search(
+                                        r"/(?:videos?|reel)/(\d{5,25})(?:/|$)",
+                                        _video_parts.path, __import__("re").I
+                                    )
+                                    _video_id = (
+                                        _video_id_match.group(1) if _video_id_match
+                                        else (_fb_video_qs(_video_parts.query).get("v") or
+                                              _fb_video_qs(_video_parts.query).get("video_id") or [""])[0]
+                                    )
+                                    _video_inputs = [url]
+                                    if _video_id:
+                                        _video_inputs.extend([
+                                            "https://www.facebook.com/watch/?v=" + _video_id,
+                                            "https://m.facebook.com/watch/?v=" + _video_id,
+                                        ])
+                                    _video_inputs = list(dict.fromkeys(_video_inputs))
+                                    diagnostics["facebook_video_id_preserved"] = _video_id or None
+                                    diagnostics["facebook_video_input_candidates"] = _video_inputs
+                                    _video_errors = []
+                                    video_info = None
+                                    downloaded_path = ""
                                     with yt_dlp.YoutubeDL(ydl_options) as ydl:
-                                        video_info = ydl.extract_info(url, download=True)
-                                        downloaded_path = ""
-                                        for requested in (video_info or {}).get("requested_downloads") or []:
-                                            requested_path = requested.get("filepath") or requested.get("_filename")
-                                            if requested_path and os.path.isfile(requested_path):
-                                                downloaded_path = requested_path
-                                                break
-                                        if not downloaded_path and video_info:
-                                            prepared_path = ydl.prepare_filename(video_info)
-                                            if os.path.isfile(prepared_path):
-                                                downloaded_path = prepared_path
+                                        for _video_input in _video_inputs:
+                                            try:
+                                                video_info = ydl.extract_info(_video_input, download=True)
+                                                for requested in (video_info or {}).get("requested_downloads") or []:
+                                                    requested_path = requested.get("filepath") or requested.get("_filename")
+                                                    if requested_path and os.path.isfile(requested_path):
+                                                        downloaded_path = requested_path
+                                                        break
+                                                if not downloaded_path and video_info:
+                                                    prepared_path = ydl.prepare_filename(video_info)
+                                                    if os.path.isfile(prepared_path):
+                                                        downloaded_path = prepared_path
+                                                if downloaded_path:
+                                                    diagnostics["facebook_video_input_used"] = _video_input
+                                                    break
+                                            except Exception as _video_input_error:
+                                                _video_errors.append("{}: {}".format(
+                                                    _video_input, str(_video_input_error)[:180]
+                                                ))
+                                    if _video_errors:
+                                        diagnostics["facebook_video_input_attempt_errors"] = _video_errors[:4]
                                     if downloaded_path and os.path.getsize(downloaded_path) >= 1024:
                                         diagnostics["extraction_method"] = "facebook_video_cover_plus_yt_dlp_frames"
                                         diagnostics["facebook_video_extractor"] = (video_info or {}).get("extractor_key", "")
