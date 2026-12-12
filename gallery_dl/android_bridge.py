@@ -1061,6 +1061,17 @@ def extract(url, download_dir=None):
                         if (parts.scheme in ("http", "https")
                                 and (parts.hostname or "").lower().endswith("facebook.com")
                                 and "/share/" not in parts.path.lower()):
+                            # Do not let a generic canonical /watch/ URL
+                            # overwrite the exact post permalink recovered
+                            # from the login redirect's "next" parameter.
+                            if diagnostics.get("facebook_login_next_post_url_recovered"):
+                                _candidate_query = __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(parts.query)
+                                _candidate_has_id = bool(
+                                    _candidate_query.get("v") or _candidate_query.get("video_id")
+                                    or re.search(r"/(?:reel|videos?)/\\d{5,25}(?:/|$)", parts.path, re.I)
+                                )
+                                if parts.path.lower().rstrip("/") == "/watch" and not _candidate_has_id:
+                                    continue
                             diagnostics["resolved_url"] = candidate
                             diagnostics["facebook_resolution"] = "html_canonical_or_og_url"
                             break
