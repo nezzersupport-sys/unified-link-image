@@ -1863,7 +1863,7 @@ public class MainActivity extends Activity {
             if (!shareDir.exists() && !shareDir.mkdirs()) {
                 throw new IllegalStateException("تعذر إنشاء مجلد الصور المؤقت.");
             }
-            int limit = 10;
+            int limit = 12;
             int index = 0;
             try {
                 for (String address : urls) {
